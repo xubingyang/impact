@@ -1,0 +1,7 @@
+# The project root is served as static files: never upload secrets.
+.env
+.env.*
+node_modules
+scripts
+.DS_Store
+**/.DS_Store

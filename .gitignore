@@ -1,1 +1,9 @@
 .DS_Store
+
+# Secrets: never commit (this repo is public)
+.env
+.env.local
+.env.*.local
+
+# Node
+node_modules/

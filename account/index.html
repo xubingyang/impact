@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Impact Demo Account | Impact アカウントデモ</title>
+  <!-- Google Tag Manager -->
+  <script>(function (w, d, s, l, i) {
+      w[l] = w[l] || []; w[l].push({
+        'gtm.start':
+          new Date().getTime(), event: 'gtm.js'
+      }); var f = d.getElementsByTagName(s)[0],
+        j = d.createElement(s), dl = l != 'dataLayer' ? '&l=' + l : ''; j.async = true; j.src =
+          'https://www.googletagmanager.com/gtm.js?id=' + i + dl; f.parentNode.insertBefore(j, f);
+    })(window, document, 'script', 'dataLayer', 'GTM-PZH4WXX');</script>
+  <!-- End Google Tag Manager -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha3/dist/css/bootstrap.min.css" rel="stylesheet"
+    integrity="sha384-KK94CHFLLe+nY2dmCWGMq91rCGa5gtU4mk92HdvYe+M/SXH301p5ILy+dN9+nJOZ" crossorigin="anonymous">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <style>
+    html,
+    body {
+      overflow: auto;
+    }
+
+    .demo-card {
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+      height: 100%;
+    }
+
+    .demo-card dt {
+      font-weight: 400;
+      color: rgba(255, 255, 255, 0.6);
+    }
+
+    .demo-card dd {
+      word-break: break-all;
+    }
+  </style>
+  <script src="https://js.stripe.com/v3/"></script>
+  <script src="/assets/stripe-demo.js"></script>
+</head>
+
+<body data-bs-theme="dark">
+  <!-- Google Tag Manager (noscript) -->
+  <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-PZH4WXX" height="0" width="0"
+      style="display:none;visibility:hidden"></iframe></noscript>
+  <!-- End Google Tag Manager (noscript) -->
+  <main class="container py-5 text-white" style="max-width: 1100px">
+    <a href="/" class="link-light small">&larr; Home(ホーム)</a>
+    <a href="/subscribe/" class="link-light small ms-3">New signup(新規登録)</a>
+    <h1 class="mt-2 mb-4">Account(アカウント)</h1>
+    <p id="state">Loading... 読み込み中...</p>
+
+    <section id="account" hidden>
+      <div class="row g-3">
+        <div class="col-lg-6">
+          <div class="demo-card">
+            <h2 class="h5">Subscription(サブスクリプション)</h2>
+            <dl class="row mb-0" id="subscription"></dl>
+          </div>
+        </div>
+        <div class="col-lg-6">
+          <div class="demo-card d-flex flex-column">
+            <h2 class="h5">Simulated time(シミュレーション時刻)</h2>
+            <p class="small text-white-50 mb-2">A Stripe test clock moves this customer forward in time, so renewals and
+              trial ends happen now instead of in a month. テストクロックで時間を進めます。</p>
+            <dl class="row mb-2" id="clock"></dl>
+            <button id="renewButton" type="button" class="btn btn-stripe mt-auto">Simulate the next renewal(次回更新をシミュレート)</button>
+          </div>
+        </div>
+        <div class="col-lg-6">
+          <div class="demo-card">
+            <h2 class="h5">Upgrade(アップグレード)</h2>
+            <p class="small text-white-50 mb-2">Charged right away for the rest of the period (billing_reason = subscription_update).
+              差額を即時請求します。</p>
+            <div class="input-group" id="upgradeGroup">
+              <select class="form-select" id="upgradePlan"></select>
+              <button id="upgradeButton" type="button" class="btn btn-stripe">Upgrade(変更)</button>
+            </div>
+            <p class="mb-0" id="topPlan" hidden>You are on the top plan. 最上位プランです。</p>
+          </div>
+        </div>
+        <div class="col-lg-6">
+          <div class="demo-card">
+            <h2 class="h5">Buy credits(クレジット購入)</h2>
+            <p class="small text-white-50 mb-2">A one-time top-up paid with a PaymentIntent: no invoice, no Checkout.
+              単発購入(PaymentIntent)。</p>
+            <button id="topupButton" type="button" class="btn btn-stripe"></button>
+          </div>
+        </div>
+      </div>
+
+      <section id="payment" class="mt-4" hidden>
+        <h2 class="h5 mb-3" id="paymentTitle"></h2>
+        <div id="paymentElement" class="p-3 rounded border border-secondary"></div>
+        <div class="mt-3">
+          <button id="payButton" type="button" class="btn btn-stripe">Pay(支払う)</button>
+          <button id="cancelPayButton" type="button" class="btn btn-outline-light ms-2">Cancel(キャンセル)</button>
+        </div>
+        <p class="small text-white-50 mt-2 mb-0">
+          Test cards(テストカード): 4242 4242 4242 4242 succeeds(成功) / 4000 0000 0000 0259 succeeds, then a dispute is
+          opened(成功後にチャージバック) &middot; any future date, any CVC
+        </p>
+      </section>
+
+      <p id="error" class="text-warning mt-3 mb-0" role="alert"></p>
+
+      <div class="d-flex align-items-center mt-4 mb-2">
+        <h2 class="h5 mb-0">Payments &rarr; impact.com(決済とimpact.com連携)</h2>
+        <button id="checkImpactButton" type="button" class="btn btn-sm btn-outline-light ms-auto">Check impact.com processing(impact側の処理状況)</button>
+        <button id="refreshButton" type="button" class="btn btn-sm btn-outline-light ms-2">Refresh(更新)</button>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-dark table-sm align-middle">
+          <thead>
+            <tr>
+              <th>Date(日時)</th>
+              <th>Payment(決済)</th>
+              <th>Amount(金額)</th>
+              <th>impact.com</th>
+              <th>Refund / dispute(返金・チャージバック)</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="orders"></tbody>
+        </table>
+      </div>
+
+      <details class="mt-3">
+        <summary>How Stripe events map to impact.com(連携ルール)</summary>
+        <table class="table table-dark table-sm mt-2">
+          <thead>
+            <tr>
+              <th>Stripe</th>
+              <th>impact.com</th>
+            </tr>
+          </thead>
+          <tbody id="rules"></tbody>
+        </table>
+        <p class="small text-white-50">The click ID is stored in the subscription metadata as <code>impact_click_id</code>
+          (top-ups: PaymentIntent metadata). Promo codes are applied as a Stripe coupon, and the entered code is read from
+          the subscription metadata (<code>promo_code</code>). Amounts are sent in major units: USD cents &divide; 100, KRW as is.</p>
+      </details>
+    </section>
+  </main>
+
+  <script>
+    const { api, formatMoney, formatDate, h, mountPayment, getCustomerId, setCustomerId } = window.StripeDemo
+    const $ = (selector) => document.querySelector(selector)
+    const showError = (error) => { $('#error').textContent = error ? error.message : '' }
+
+    const customerId = getCustomerId()
+    let config
+    let stripe
+    let account
+    let refreshTimer
+
+    const planName = (id) => config.plans.find((plan) => plan.id === id)?.name ?? id
+    const eventLabel = (type) => `${type.name} (${type.id})`
+
+    function renderRules() {
+      const { onlineSales, firstSubscription, recurringSubscription } = config.eventTypes
+      const rules = [
+        ['invoice.paid: first paid invoice (subscription_create, or the first renewal after a trial)', `Conversion: ${eventLabel(firstSubscription)}`],
+        ['invoice.paid: later paid invoices (renewal subscription_cycle, upgrade subscription_update)', `Conversion: ${eventLabel(recurringSubscription)}`],
+        ['invoice.paid with a 0 amount (free trial, Free plan)', 'Not sent: no revenue'],
+        ['payment_intent.succeeded for a credit top-up', `Conversion: ${eventLabel(onlineSales)}`],
+        ['charge.refunded: partial refund', 'Modify the action: Amount = amount kept (PUT /Actions)'],
+        ['charge.refunded: full refund', 'Reverse the action: ITEM_RETURNED (DELETE /Actions)'],
+        ['charge.dispute.created', 'Reverse the action: CONS_FRAUD for fraud disputes, otherwise OTHER'],
+      ]
+      $('#rules').replaceChildren(...rules.map(([stripeEvent, impact]) => h('tr', {}, h('td', {}, stripeEvent), h('td', {}, impact))))
+    }
+
+    const row = (label, value) => [h('dt', { className: 'col-5' }, label), h('dd', { className: 'col-7 mb-1' }, value ?? '-')]
+
+    // impact.com processes API submissions asynchronously: Queued, In Progress, Complete.
+    const submissionLine = (submission) => submission
+      ? h('div', { className: `small ${submission.error ? 'text-danger' : submission.status === 'Complete' ? 'text-success' : 'text-white-50'}` },
+        `impact.com: ${submission.status}${submission.error ? ` (${submission.error})` : ''}`)
+      : null
+
+    function impactCell(order) {
+      const { status, eventTypeName, eventTypeId } = order.impact
+      if (status === 'sent') return [h('span', { className: 'text-success' }, `Sent: ${eventTypeName} (${eventTypeId})`), submissionLine(order.impact.submission)]
+      if (status === 'skipped_zero_amount') return h('span', { className: 'text-white-50' }, 'Not sent: 0 amount')
+      return h('span', { className: 'text-warning' }, 'Waiting for the Stripe event...')
+    }
+
+    function refundCell(order) {
+      const payment = order.payment
+      if (!payment) return '-'
+      const parts = []
+      if (payment.amountRefunded > 0) {
+        const synced = payment.refundSyncedAmount === payment.amountRefunded
+        parts.push(h('div', {}, `Refunded ${formatMoney(payment.amountRefunded, order.currency)} `,
+          h('span', { className: synced ? 'text-success' : 'text-warning' }, synced ? '→ impact updated' : '→ syncing...')))
+        parts.push(submissionLine(payment.refundSubmission))
+      }
+      if (payment.dispute) {
+        parts.push(h('div', {}, `Dispute (${payment.dispute.reason}) `,
+          h('span', { className: payment.dispute.impactStatus ? 'text-success' : 'text-warning' }, payment.dispute.impactStatus ? '→ impact reversed' : '→ syncing...')))
+        parts.push(submissionLine(payment.dispute.submission))
+      }
+      return parts.length ? parts : '-'
+    }
+
+    function refundButtons(order) {
+      const payment = order.payment
+      if (!payment || payment.dispute || payment.amountRefunded >= payment.amount) return null
+      const refund = (portion) => async (event) => {
+        event.target.disabled = true
+        await run(() => api('/api/refunds', { customerId, paymentIntentId: payment.paymentIntentId, portion }))
+      }
+      return [
+        payment.amountRefunded === 0 ? h('button', { type: 'button', className: 'btn btn-sm btn-outline-light me-1', onclick: refund('half') }, 'Refund 50%') : null,
+        h('button', { type: 'button', className: 'btn btn-sm btn-outline-warning', onclick: refund('full') }, 'Refund all'),
+      ]
+    }
+
+    function render() {
+      const { customer, subscription, clock, orders } = account
+      const current = config.plans.find((plan) => plan.id === subscription.plan)
+
+      $('#subscription').replaceChildren(
+        ...row('Plan(プラン)', `${planName(subscription.plan)} · ${subscription.currency.toUpperCase()}`),
+        ...row('Status(状態)', subscription.status),
+        ...row('Trial ends(トライアル終了)', subscription.trialEnd ? formatDate(subscription.trialEnd) : null),
+        ...row('Promo code(プロモコード)', subscription.promoCode),
+        ...row('impact click ID', subscription.clickId ?? 'none'),
+        ...row('Customer', `${customer.email} · ${customer.id}`),
+      )
+
+      const advancing = clock && clock.status !== 'ready'
+      const nextBilling = subscription.status === 'trialing' ? subscription.trialEnd : subscription.currentPeriodEnd
+      $('#clock').replaceChildren(
+        ...row('Now (simulated)(現在)', clock ? `${formatDate(clock.frozenTime)}${advancing ? ' · advancing...' : ''}` : null),
+        ...row('Next billing(次回請求)', formatDate(nextBilling)),
+      )
+      $('#renewButton').disabled = advancing || !['active', 'trialing', 'past_due'].includes(subscription.status)
+
+      const higher = config.plans.filter((plan) => plan.rank > (current?.rank ?? 0))
+      $('#upgradeGroup').hidden = higher.length === 0
+      $('#topPlan').hidden = higher.length > 0
+      $('#upgradePlan').replaceChildren(...higher.map((plan) =>
+        h('option', { value: plan.id }, `${plan.name}: ${formatMoney(plan.prices[subscription.currency], subscription.currency)} / month`)))
+
+      $('#topupButton').textContent = `Buy ${config.creditPack.name}: ${formatMoney(config.creditPack.prices[subscription.currency] ?? 0, subscription.currency)}`
+
+      $('#orders').replaceChildren(...(orders.length ? orders.map((order) => h('tr', {},
+        h('td', {}, formatDate(order.date)),
+        h('td', {}, order.label, h('div', { className: 'small text-white-50' }, order.billingReason ? `${order.billingReason} · ${order.id}` : order.id)),
+        h('td', {}, formatMoney(order.amount, order.currency)),
+        h('td', {}, impactCell(order)),
+        h('td', {}, refundCell(order)),
+        h('td', { className: 'text-nowrap' }, refundButtons(order)),
+      )) : [h('tr', {}, h('td', { colspan: 6, className: 'text-white-50' }, 'No payments yet.'))]))
+
+      // Keep refreshing while Stripe or impact.com still has work in flight.
+      const pending = advancing || orders.some((order) =>
+        order.impact.status === null
+        || (order.payment && order.payment.amountRefunded > 0 && order.payment.refundSyncedAmount !== order.payment.amountRefunded)
+        || (order.payment?.dispute && !order.payment.dispute.impactStatus))
+      clearTimeout(refreshTimer)
+      if (pending) refreshTimer = setTimeout(load, 3000)
+    }
+
+    async function load({ withImpact = false } = {}) {
+      try {
+        account = await api(`/api/account?customerId=${encodeURIComponent(customerId)}${withImpact ? '&withImpact=1' : ''}`)
+        setCustomerId(account.customer.id)
+        $('#state').hidden = true
+        $('#account').hidden = false
+        render()
+      } catch (error) {
+        $('#state').textContent = `Could not load the account: ${error.message}`
+      }
+    }
+
+    async function run(action) {
+      showError(null)
+      try {
+        await action()
+      } catch (error) {
+        showError(error)
+      }
+      await load()
+    }
+
+    // Upgrades without a saved card and credit top-ups are paid in the page with Stripe Elements.
+    function askForPayment(title, payment) {
+      $('#payment').hidden = false
+      $('#paymentTitle').textContent = title
+      const confirm = mountPayment(stripe, $('#paymentElement'), payment)
+      $('#payment').scrollIntoView({ behavior: 'smooth' })
+      $('#payButton').disabled = false
+      $('#payButton').onclick = () => run(async () => {
+        $('#payButton').disabled = true
+        try {
+          await confirm(window.location.href)
+          $('#payment').hidden = true
+        } finally {
+          $('#payButton').disabled = false
+        }
+      })
+    }
+
+    $('#cancelPayButton').addEventListener('click', () => { $('#payment').hidden = true })
+    $('#refreshButton').addEventListener('click', () => load())
+    $('#checkImpactButton').addEventListener('click', async () => {
+      $('#checkImpactButton').disabled = true
+      await load({ withImpact: true })
+      $('#checkImpactButton').disabled = false
+    })
+    $('#renewButton').addEventListener('click', () => run(() => api('/api/renewal', { customerId })))
+    $('#upgradeButton').addEventListener('click', () => run(async () => {
+      const result = await api('/api/upgrade', { customerId, plan: $('#upgradePlan').value })
+      if (result.payment) askForPayment(`Pay for the upgrade to ${planName(result.plan)}(アップグレードの支払い)`, result.payment)
+    }))
+    $('#topupButton').addEventListener('click', () => run(async () => {
+      const result = await api('/api/topups', { customerId })
+      askForPayment(`${config.creditPack.name}(クレジット購入)`, { type: 'payment', clientSecret: result.clientSecret })
+    }))
+
+    if (!customerId) {
+      $('#state').textContent = 'No demo account yet. Sign up first. まだアカウントがありません。'
+      $('#state').append(' ', h('a', { href: '/subscribe/', className: 'link-light' }, 'Sign up(登録)'))
+    } else {
+      api('/api/config')
+        .then((data) => {
+          config = data
+          stripe = Stripe(config.publishableKey)
+          renderRules()
+          return load()
+        })
+        .catch((error) => { $('#state').textContent = `The Stripe demo needs its API (Vercel, or npm run local): ${error.message}` })
+    }
+  </script>
+</body>
+
+</html>

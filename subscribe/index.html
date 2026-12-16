@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Impact Demo Subscription | Impact サブスクリプションデモ</title>
+  <!-- Google Tag Manager -->
+  <script>(function (w, d, s, l, i) {
+      w[l] = w[l] || []; w[l].push({
+        'gtm.start':
+          new Date().getTime(), event: 'gtm.js'
+      }); var f = d.getElementsByTagName(s)[0],
+        j = d.createElement(s), dl = l != 'dataLayer' ? '&l=' + l : ''; j.async = true; j.src =
+          'https://www.googletagmanager.com/gtm.js?id=' + i + dl; f.parentNode.insertBefore(j, f);
+    })(window, document, 'script', 'dataLayer', 'GTM-PZH4WXX');</script>
+  <!-- End Google Tag Manager -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha3/dist/css/bootstrap.min.css" rel="stylesheet"
+    integrity="sha384-KK94CHFLLe+nY2dmCWGMq91rCGa5gtU4mk92HdvYe+M/SXH301p5ILy+dN9+nJOZ" crossorigin="anonymous">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <style>
+    html,
+    body {
+      overflow: auto;
+    }
+  </style>
+  <script src="https://js.stripe.com/v3/"></script>
+  <script src="/assets/stripe-demo.js"></script>
+</head>
+
+<body data-bs-theme="dark">
+  <!-- Google Tag Manager (noscript) -->
+  <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-PZH4WXX" height="0" width="0"
+      style="display:none;visibility:hidden"></iframe></noscript>
+  <!-- End Google Tag Manager (noscript) -->
+  <main class="container py-5 text-white" style="max-width: 1000px">
+    <a href="/" class="link-light small">&larr; Home(ホーム)</a>
+    <h1 class="mt-2 mb-1">SaaS Subscription Demo</h1>
+    <h2 class="h4 mb-4 text-white-50">サブスクリプションのデモ: Stripe Billing &times; impact.com</h2>
+
+    <div id="clickStatus" class="alert py-2"></div>
+    <div id="unavailable" class="alert alert-warning" hidden></div>
+
+    <section id="signup">
+      <div class="row g-3 mb-4">
+        <div class="col-md-5">
+          <label class="form-label mb-1" for="email">Email(メールアドレス)</label>
+          <input class="form-control" type="email" id="email" placeholder="demo@example.com" autocomplete="email">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label mb-1" for="currency">Currency(通貨)</label>
+          <select class="form-select" id="currency">
+            <option value="usd">USD</option>
+            <option value="krw">KRW</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label mb-1" for="promoCode">Promo code(プロモコード)</label>
+          <input class="form-control" type="text" id="promoCode" placeholder="any code: 10% off">
+        </div>
+        <div class="col-md-2 d-flex align-items-end">
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" id="trial">
+            <label class="form-check-label" for="trial" id="trialLabel">Free trial(無料体験)</label>
+          </div>
+        </div>
+      </div>
+      <div id="plans" class="row g-3"></div>
+    </section>
+
+    <section id="payment" class="mt-4" hidden>
+      <h3 class="h5 mb-3" id="paymentTitle"></h3>
+      <div id="paymentElement" class="p-3 rounded border border-secondary"></div>
+      <div class="mt-3">
+        <button id="payButton" type="button" class="btn btn-stripe">Confirm(確定)</button>
+        <a href="/subscribe/" class="btn btn-outline-light ms-2">Start over(やり直す)</a>
+      </div>
+      <p class="small text-white-50 mt-2 mb-0">
+        Test cards(テストカード): 4242 4242 4242 4242 succeeds(成功) / 4000 0000 0000 0259 succeeds, then a dispute is
+        opened(成功後にチャージバック) &middot; any future date, any CVC
+      </p>
+    </section>
+
+    <p id="error" class="text-warning mt-3" role="alert"></p>
+  </main>
+
+  <script>
+    const { api, formatMoney, storedClickId, readImpactClickId, h, mountPayment, setCustomerId } = window.StripeDemo
+    const $ = (selector) => document.querySelector(selector)
+    const showError = (error) => { $('#error').textContent = error ? error.message : '' }
+
+    let config
+    let stripe
+
+    const clickId = storedClickId()
+    $('#clickStatus').className = `alert py-2 ${clickId ? 'alert-success' : 'alert-warning'}`
+    $('#clickStatus').textContent = clickId
+      ? `impact.com click ID(クリックID): ${clickId}`
+      : 'No impact.com click ID: open the site from a partner tracking link first. クリックIDがありません。パートナーのトラッキングリンクからアクセスしてください。'
+
+    function renderPlans() {
+      const currency = $('#currency').value
+      $('#plans').replaceChildren(...config.plans.map((plan) =>
+        h('div', { className: 'col-6 col-lg-3' },
+          h('div', { className: 'card h-100 bg-transparent border-secondary text-white' },
+            h('div', { className: 'card-body d-flex flex-column' },
+              h('h3', { className: 'h5' }, plan.name),
+              h('p', { className: 'fs-4 mb-3' }, formatMoney(plan.prices[currency], currency), h('span', { className: 'fs-6 text-white-50' }, ' /month')),
+              h('button', { type: 'button', className: 'btn btn-stripe mt-auto', onclick: () => choosePlan(plan) }, 'Choose(選択)'),
+            ),
+          ),
+        ),
+      ))
+    }
+
+    async function choosePlan(plan) {
+      showError(null)
+      const buttons = document.querySelectorAll('#plans button')
+      buttons.forEach((button) => { button.disabled = true })
+      try {
+        const currency = $('#currency').value
+        const trial = $('#trial').checked && plan.id !== 'free'
+        const result = await api('/api/subscriptions', {
+          email: $('#email').value,
+          plan: plan.id,
+          currency,
+          trial,
+          promoCode: $('#promoCode').value,
+          clickId: await readImpactClickId(),
+        })
+        setCustomerId(result.customerId)
+        const accountUrl = `/account/?customer=${encodeURIComponent(result.customerId)}`
+        if (!result.payment) return window.location.assign(accountUrl)
+
+        $('#signup').hidden = true
+        $('#payment').hidden = false
+        $('#paymentTitle').textContent = result.payment.type === 'setup'
+          ? `${plan.name}: ${config.trialDays}-day free trial. Save a card for after the trial.(トライアル後の支払いカードを登録)`
+          : `${plan.name}: pay the first invoice(初回の請求を支払う)`
+        const confirm = mountPayment(stripe, $('#paymentElement'), result.payment)
+        $('#payButton').onclick = async () => {
+          showError(null)
+          $('#payButton').disabled = true
+          try {
+            await confirm(new URL(accountUrl, window.location.origin).href)
+            window.location.assign(accountUrl)
+          } catch (error) {
+            showError(error)
+            $('#payButton').disabled = false
+          }
+        }
+      } catch (error) {
+        showError(error)
+        buttons.forEach((button) => { button.disabled = false })
+      }
+    }
+
+    api('/api/config')
+      .then((data) => {
+        config = data
+        stripe = Stripe(config.publishableKey)
+        $('#trialLabel').textContent = `${config.trialDays}-day free trial(${config.trialDays}日間無料)`
+        $('#currency').addEventListener('change', renderPlans)
+        renderPlans()
+      })
+      .catch((error) => {
+        $('#signup').hidden = true
+        $('#unavailable').hidden = false
+        $('#unavailable').textContent = `The Stripe demo needs its API (Vercel, or npm run local): ${error.message}`
+      })
+  </script>
+</body>
+
+</html>

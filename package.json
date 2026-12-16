@@ -1,0 +1,12 @@
+{
+  "name": "impact-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "impact.com demo site with a Stripe Billing integration (test mode), deployed on Vercel",
+  "scripts": {
+    "local": "node scripts/local-server.js"
+  },
+  "dependencies": {
+    "stripe": "^23.3.0"
+  }
+}
